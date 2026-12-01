@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treders Scene - Demo Aviator</title>
+<style>
+body{background:#0f0f0f;color:white;font-family:Arial;text-align:center;margin:0;padding:10px}
+.top{background:#1a1a1a;padding:10px;border-radius:10px}
+#history{color:#ffcc00;font-weight:bold}
+#game{background:#1e1e2e;height:220px;border-radius:15px;position:relative;overflow:hidden;margin-top:10px}
+#plane{font-size:50px;position:absolute;left:10px;bottom:20px;transition:all 0.1s}
+#multi{font-size:50px;color:#ffcc00;font-weight:bold;margin-top:60px}
+button{padding:12px 20px;border:none;border-radius:20px;font-weight:bold;margin:5px;cursor:pointer}
+.green{background:#00c853;color:white}
+.yellow{background:#ffcc00}
+.red{background:#e53935;color:white}
+.grey{background:#555;color:white}
+.active{outline:3px solid #ffcc00}
+input{padding:10px;border-radius:8px;border:none;width:80%;text-align:center;margin:5px}
+.card{background:#1a1a1a;padding:15px;border-radius:12px;margin-top:10px}
+</style>
+</head>
+<body>
+
+<div class="top">
+<h2 style="color:#ffcc00;margin:0;">TREDERS SCENE ✈️</h2>
+<p style="font-size:12px;margin:2px;">Treders Enterprise - DEMO ONLY - No Real Money</p>
+<p>Past Rounds: <span id="history">-</span></p>
+</div>
+
+<div id="registerCard" class="card">
+<h3>Register to Play Demo</h3>
+<input id="nick" placeholder="Enter Nickname">
+<br><button class="green" onclick="register()">ENTER GAME</button>
+</div>
+
+<div id="gameArea" style="display:none;">
+<p>Player: <b id="playerName"></b> | Balance: <b id="bal">$1000.00</b></p>
+
+<div class="card">
+<p style="margin:0;">Choose Mode:</p>
+<button id="demoBtn" class="green active" onclick="switchMode('demo')">DEMO PLAY</button>
+<button id="practiceBtn" class="grey" onclick="switchMode('practice')">PRACTICE PLAY</button>
+<p id="modeText" style="font-size:13px;color:#ffcc00;">Mode: DEMO PLAY - Start $1000 - For Fun</p>
+</div>
+
+<div id="game">
+<div id="multi">1.00x</div>
+<div id="plane">✈️</div>
+</div>
+
+<p>Bet Amount ($)</p>
+<input id="betAmt" type="number" value="10">
+<br>
+<button class="green" onclick="placeBet()">PLACE BET</button>
+<button class="yellow" onclick="cashOut()">CASH OUT</button>
+<p id="status">Waiting for round...</p>
+
+<div class="card">
+<h3>Demo Deposit</h3>
+<p>Min $3 Demo</p>
+<input id="depAmt" type="number" placeholder="e.g. 50">
+<br><button class="green" onclick="demoDeposit()">ADD DEMO $</button>
+</div>
+
+<div class="card">
+<h3>Demo Withdraw</h3>
+<p>Min $10 Demo</p>
+<input id="withAmt" type="number" placeholder="e.g. 50">
+<br><button class="red" onclick="demoWithdraw()">REQUEST WITHDRAW</button>
+<p id="withStatus"></p>
+</div>
+</div>
+
+<script>
+let balance = 1000;
+let bet = 0;
+let mult = 1;
+let playing = false;
+let hasBet = false;
+let crashPoint = 2;
+let interval;
+let history = [];
+let mode = 'demo';
+
+function updateBal(){
+  document.getElementById('bal').innerText = "$" + balance.toFixed(2);
+}
+
+function register(){
+  let n = document.getElementById('nick').value.trim();
+  if(!n){alert("Enter nickname");return;}
+  document.getElementById('playerName').innerText = n;
+  document.getElementById('registerCard').style.display='none';
+  document.getElementById('gameArea').style.display='block';
+  startRound();
+}
+
+function switchMode(newMode){
+  if(playing || hasBet){alert("Finish current round first");return;}
+  mode = newMode;
+  if(mode === 'demo'){
+    balance = 1000;
+    document.getElementById('betAmt').value = 10;
+    document.getElementById('modeText').innerText = "Mode: DEMO PLAY - Start $1000 - For Fun";
+    document.getElementById('demoBtn').className = 'green active';
+    document.getElementById('practiceBtn').className = 'grey';
+  } else {
+    balance = 100;
+    document.getElementById('betAmt').value = 10;
+    document.getElementById('modeText').innerText = "Mode: PRACTICE PLAY - Start $100 - Learn the game";
+    document.getElementById('demoBtn').className = 'grey';
+    document.getElementById('practiceBtn').className = 'green active';
+  }
+  updateBal();
+}
+
+function startRound(){
+  mult = 1;
+  hasBet = false;
+  bet = 0;
+  playing = false;
+  // Random crash point: mostly 1.1x to 8x, sometimes high
+  let r = Math.random();
+  if(r < 0.5) crashPoint = 1 + Math.random() * 2; // 1x - 3x
+  else if(r < 0.85) crashPoint = 3 + Math.random() * 4; // 3x - 7x
+  else crashPoint = 7 + Math.random() * 8; // 7x - 15x
+
+  document.getElementById('multi').innerText = "1.00x";
+  document.getElementById('multi').style.color = "#ffcc00";
+  document.getElementById('plane').style.left = "10px";
+  document.getElementById('plane').style.bottom = "20px";
+  document.getElementById('status').innerText = "Place your bet! Round starting in 3 seconds...";
+  setTimeout(() => {
+    if(!hasBet){
+      document.getElementById('status').innerText = "No bet placed. Starting next round...";
+      setTimeout(startRound, 2000);
+    }
+  }, 3000);
+}
+
+function placeBet(){
+  if(hasBet){alert("You already placed a bet this round");return;}
+  let amt = parseFloat(document.getElementById('betAmt').value);
+  if(isNaN(amt) || amt <= 0){alert("Enter valid bet");return;}
+  if(amt > balance){alert("Not enough demo balance");return;}
+  bet = amt;
+  balance -= bet;
+  hasBet = true;
+  playing = true;
+  updateBal();
+  document.getElementById('status').innerText = "Bet placed: $" + bet.toFixed(2) + " - Plane flying! Cash out before it crashes!";
+  runFlight();
+}
+
+function runFlight(){
+  clearInterval(interval);
+  interval = setInterval(() => {
+    mult += 0.05;
+    document.getElementById('multi').innerText = mult.toFixed(2) + "x";
+    let left = 10 + (mult * 12);
+    let bottom = 20 + (mult * 8);
+    if(left > 280) left = 280;
+    if(bottom > 150) bottom = 150;
+    document.getElementById('plane').style.left = left + "px";
+    document.getElementById('plane').style.bottom = bottom + "px";
+
+    if(mult >= crashPoint){
+      clearInterval(interval);
+      playing = false;
+      document.getElementById('multi').innerText = "CRASHED @ " + crashPoint.toFixed(2) + "x";
+      document.getElementById('multi').style.color = "#e53935";
+      if(hasBet){
+        document.getElementById('status').innerText = "Crashed! You lost $" + bet.toFixed(2);
+        hasBet = false;
+        bet = 0;
+      } else {
+        document.getElementById('status').innerText = "Crashed at " + crashPoint.toFixed(2) + "x";
+      }
+      history.unshift(crashPoint.toFixed(2) + "x");
+      if(history.length > 8) history.pop();
+      document.getElementById('history').innerText = history.join(" | ");
+      setTimeout(startRound, 3000);
+    }
+  }, 100);
+}
+
+function cashOut(){
+  if(!hasBet || !playing){alert("No active bet to cash out");return;}
+  clearInterval(interval);
+  playing = false;
+  let win = bet * mult;
+  balance += win;
+  updateBal();
+  document.getElementById('status').innerText = "Cashed out at " + mult.toFixed(2) + "x! You won $" + win.toFixed(2);
+  document.getElementById('multi').style.color = "#00c853";
+  hasBet = false;
+  bet = 0;
+  setTimeout(startRound, 2500);
+}
+
+function demoDeposit(){
+  let amt = parseFloat(document.getElementById('depAmt').value);
+  if(isNaN(amt) || amt < 3){alert("Min $3 Demo deposit");return;}
+  balance += amt;
+  updateBal();
+  document.getElementById('status').innerText = "Demo deposit added: $" + amt.toFixed(2);
+  document.getElementById('depAmt').value = "";
+}
+
+function demoWithdraw(){
+  let amt = parseFloat(document.getElementById('withAmt').value);
+  if(isNaN(amt) || amt < 10){alert("Min $10 Demo withdraw");return;}
+  if(amt > balance){alert("Not enough demo balance");return;}
+  balance -= amt;
+  updateBal();
+  document.getElementById('withStatus').innerText = "Demo withdraw requested: $" + amt.toFixed(2) + " - DEMO ONLY, no real payout";
+  document.getElementById('withAmt').value = "";
+}
+</script>
+</body>
+</html>
